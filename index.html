@@ -194,6 +194,13 @@ svg.nm.out text{font:inherit;font-size:1em;letter-spacing:.02em;fill:none;stroke
 /* ============ entrada ============ */
 .gate{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 50%,#121216 0%,#050507 55%,#020203 100%);transition:opacity 1s ease .2s,visibility 1s ease .2s}
 .gate.out{opacity:0;visibility:hidden}
+.g-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.g-sky .st{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#fff;box-shadow:0 0 6px #ffffffaa;opacity:.15;animation:gtw var(--d) ease-in-out var(--l) infinite}
+.g-sky .st.pk{background:#f3dcef;box-shadow:0 0 8px #d69ccd}
+@keyframes gtw{0%,100%{opacity:.12;transform:scale(.7)}50%{opacity:.85;transform:scale(1.15)}}
+.g-sky .met{position:absolute;width:var(--len);height:1.5px;border-radius:2px;background:linear-gradient(90deg,#ffffff00,#f3dcef66 60%,#ffffff);box-shadow:0 0 8px #ffffff88;transform-origin:100% 50%;opacity:0}
+.g-sky .met:after{content:'';position:absolute;right:-2px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#fff;box-shadow:0 0 10px 2px #fff,0 0 20px 4px #d69ccd88}
+.g-in{position:relative;z-index:1}
 .g-in{text-align:center;transition:transform 1s ease,filter 1s ease}
 .gate.out .g-in{transform:scale(1.15);filter:blur(10px)}
 .g-lbl{font-weight:500;font-size:10px;letter-spacing:.42em;text-indent:.42em;color:#9a9aa3;text-transform:uppercase}
@@ -326,6 +333,7 @@ svg.nm.out text{font:inherit;font-size:1em;letter-spacing:.02em;fill:none;stroke
 <div class="grain" aria-hidden="true"></div>
 
 <div class="gate" id="gate">
+  <div class="g-sky" id="gsky" aria-hidden="true"></div>
   <div class="g-in">
     <div class="g-name">CAAH</div>
     <button class="g-btn" id="enter" type="button">Entrar</button>
@@ -1848,6 +1856,46 @@ VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV
       ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, function once() { retry(); document.removeEventListener(ev, once); }, { passive: true }));
     });
   }
+  /* tela inicial: estrelas piscando + meteoros na diagonal */
+  (() => {
+    const sky = $('#gsky'); if (!sky) return;
+    const N = innerWidth < 700 ? 16 : 26;
+    for (let i = 0; i < N; i++) {
+      const s = document.createElement('i'); s.className = 'st' + (i % 5 === 0 ? ' pk' : '');
+      s.style.cssText = `left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;--s:${(1 + Math.random() * 1.8).toFixed(1)}px;--d:${(2.6 + Math.random() * 3.4).toFixed(1)}s;--l:-${(Math.random() * 5).toFixed(1)}s`;
+      sky.appendChild(s);
+    }
+    if (reduce) return;
+    let alive = true, last = -1;
+    function meteor() {
+      if (!alive || !document.getElementById('gate')) return;
+      const W = innerWidth, H = innerHeight;
+      // escolhe um canto/lado diferente do anterior
+      let zone; do { zone = Math.floor(Math.random() * 4); } while (zone === last); last = zone;
+      const fromLeft = zone === 0 || zone === 2;           // vai para a direita ou para a esquerda
+      const x = fromLeft ? W * (.05 + Math.random() * .35) : W * (.6 + Math.random() * .35);
+      const y = zone < 2 ? H * (Math.random() * .25) : H * (.3 + Math.random() * .3);
+      const ang = (fromLeft ? 1 : -1) * (28 + Math.random() * 14);   // diagonal descendo
+      const dist = Math.max(W, H) * (.35 + Math.random() * .2);
+      const rad = ang * Math.PI / 180, dx = Math.cos(rad) * dist * (fromLeft ? 1 : -1) * (fromLeft ? 1 : -1), dy = Math.abs(Math.sin(rad)) * dist;
+      const m = document.createElement('i'); m.className = 'met';
+      const len = 120 + Math.random() * 110; m.style.setProperty('--len', len + 'px');
+      m.style.left = (x - len) + 'px'; m.style.top = y + 'px';
+      const rot = fromLeft ? Math.abs(ang) : 180 - Math.abs(ang);
+      sky.appendChild(m);
+      const tx = fromLeft ? Math.cos(Math.abs(rad)) * dist : -Math.cos(Math.abs(rad)) * dist;
+      const a = m.animate([
+        { transform: `rotate(${rot}deg) translateX(0) scaleX(.3)`, opacity: 0 },
+        { opacity: 1, offset: .12 },
+        { transform: `rotate(${rot}deg) translateX(${dist}px) scaleX(1)`, opacity: 0 }
+      ], { duration: 1100 + Math.random() * 600, easing: 'cubic-bezier(.3,.1,.6,1)' });
+      a.onfinish = () => m.remove();
+      setTimeout(meteor, 2200 + Math.random() * 3000);
+    }
+    setTimeout(meteor, 900);
+    $('#enter').addEventListener('click', () => { alive = false; }, { once: true });
+  })();
+
   $('#enter').addEventListener('click', () => {
     initAnalyser();
     startMusic();
